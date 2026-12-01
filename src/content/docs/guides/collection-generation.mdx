@@ -1,0 +1,157 @@
+---
+title: "Generate a custom collection in EvalHub"
+description: "Configure an OpenAI-compatible generator, review an EvalHub proposal, and save it as a tenant collection."
+---
+
+Use an English evaluation goal to generate a collection proposal from the benchmarks visible to your tenant. Review the proposal before saving it. You can then use that collection in an evaluation job.
+
+- The **generator model** selects benchmarks and drafts the proposal. You supply its endpoint and served model name in the generation request.
+- The **evaluated model** is the model you run against the collection later. You supply it when you submit an evaluation job.
+- The **guardrail service** uses administrator-configured models or detectors to screen the goal before generation and the final proposal before publication in the job result. Its configuration and credentials belong to the deployment.
+
+## Prerequisites
+
+- A running EvalHub instance with collection generation enabled, its API base URL, and a bearer token for your tenant. You need permission to submit and read generation jobs and create collections in that tenant.
+- An OpenAI-compatible model endpoint that accepts function tools and supports automatic tool selection for chat completions.
+- For production, your administrator has configured a compatible EvalHub and TrustyAI Operator deployment, an authenticated internal NeMo Guardrails service, and the approved input and output policies. The administrator configures the pinned detector artifacts, worker authorization, TLS trust, and network access. Contact your administrator if generation is unavailable. [Red Hat OpenShift AI guardrails documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html-single/enabling_ai_safety_with_guardrails/index)
+
+## Configure the generator model
+
+1. Deploy or reuse a model endpoint with tool calling enabled. Select a model, runtime, and tool-call parser supported together by your OpenShift AI release. [Deploy models on OpenShift AI](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/deploying_models/deploying_models)
+2. Obtain the model identifier the server accepts in a chat completions request and the endpoint's API base URL. Use the base URL, for example `https://generator.example/v1`. EvalHub appends `/chat/completions`. Use an HTTPS endpoint with a certificate trusted by the generation sidecar.
+3. Check that the generation workload can resolve the endpoint and reach its port. When egress is restricted, have your administrator run the following test from a pod with the same network access as a generation pod. A successful request from your laptop only verifies your laptop's access.
+
+Set the values for your deployment. The examples use Bash, `oc`, `curl`, and `jq`. Use the same tenant and EvalHub identity throughout the procedure.
+
+```bash
+EVALHUB_URL=https://evalhub.example
+TENANT=my-project
+GENERATOR_URL=https://generator.example/v1
+GENERATOR_MODEL=my-served-model
+GENERATOR_SECRET=generator-auth
+```
+
+Set `EVALHUB_TOKEN` in your shell to the bearer token for the EvalHub API. Use the API base URL without a trailing slash or `/api/v1`. If the generator needs a bearer token, create a Secret in the EvalHub tenant using the exact key `api-key`. Use a protected file containing only the generator token, or reuse an existing Secret with this key.
+
+```bash
+oc -n "$TENANT" create secret generic "$GENERATOR_SECRET" \
+  --from-file=api-key=/secure/path/to/generator-token
+```
+
+For a generator certificate signed by a private CA, include `--from-file=ca_cert=/secure/path/to/generator-ca.pem` when creating the Secret. A Secret can contain only `ca_cert` for a generator that requires no bearer token. Your EvalHub caller must be authorized to read the referenced Secret in the tenant namespace. If neither credential nor CA material is needed, set `GENERATOR_SECRET=` to omit `model.auth`. [Model authentication](/guides/model-authentication/)
+
+To verify tool calling, request a harmless function call. For a secured endpoint, add the generator's bearer authorization header to this curl request with your approved credential mechanism. For a private CA, add `--cacert /secure/path/to/generator-ca.pem`.
+
+```bash
+jq -n --arg model "$GENERATOR_MODEL" '{
+  model: $model,
+  messages: [{role: "user", content: "Call the get_test_value tool now."}],
+  tools: [{
+    type: "function",
+    function: {
+      name: "get_test_value",
+      description: "Return a test value.",
+      parameters: {type: "object", properties: {}}
+    }
+  }],
+  tool_choice: "auto",
+  stream: false
+}' | curl --silent --show-error --fail \
+  -H 'Content-Type: application/json' \
+  --data-binary @- "$GENERATOR_URL/chat/completions" |
+  jq -e '.choices[0].message.tool_calls[] | select(.function.name == "get_test_value")'
+```
+
+Confirm the response includes the function call. If it returns only text, check the serving runtime's tool-calling configuration and the model's tool support before continuing.
+
+## Submit and poll a generation job
+
+Submit a goal that describes what the collection should measure. For example, request a short collection that evaluates how well a text model follows written instructions. The generator searches the catalog visible in the tenant.
+
+```bash
+jq -n \
+  --arg model "$GENERATOR_MODEL" \
+  --arg url "$GENERATOR_URL" \
+  --arg secret "$GENERATOR_SECRET" '{
+    evaluation_goal: "Evaluate how well a general-purpose text model follows written instructions.",
+    collection_name: "Instruction-following checks",
+    max_benchmarks: 3,
+    model: ({name: $model, url: $url} +
+      (if $secret == "" then {} else {auth: {secret_ref: $secret}} end))
+  }' |
+  curl --silent --show-error \
+    -H "Authorization: Bearer $EVALHUB_TOKEN" \
+    -H "X-Tenant: $TENANT" \
+    -H 'Content-Type: application/json' \
+    --data-binary @- \
+    --dump-header generation.headers \
+    --output generation.json \
+    --write-out '%{http_code}\n' \
+    "$EVALHUB_URL/api/v1/evaluations/collections/generation"
+```
+
+On `202 Accepted`, the body contains `resource.id` and the `Location` header contains the relative URL to poll, such as `/api/v1/evaluations/collections/generation/<id>`. Save this URL. If the POST returns an error, inspect `generation.json` and see [Troubleshooting](#troubleshooting).
+
+```bash
+GENERATION_PATH=$(awk 'tolower($1) == "location:" { sub(/\r$/, "", $2); print $2 }' generation.headers)
+```
+
+Poll the same URL every few seconds while `status.state` is `pending` or `running`. A running job can include `status.progress` with its latest phase or action.
+
+```bash
+curl --silent --show-error --fail \
+  -H "Authorization: Bearer $EVALHUB_TOKEN" \
+  -H "X-Tenant: $TENANT" \
+  --output generation.json \
+  "$EVALHUB_URL$GENERATION_PATH" &&
+  jq '.status' generation.json
+```
+
+When the state is `completed`, review the proposal. For `failed`, inspect `status.error`. A `cancelled` job has no proposal.
+
+## Review and save the collection
+
+1. Read `result.rationale` and the reasons in `result.explanation.selected_benchmarks` and `result.explanation.rejected_benchmarks`.
+2. Check `result.explanation.unresolved_requirements` when present. An action of `configure` identifies a known missing input, such as a judge model. An action of `verify` asks you to check a requirement that may already be satisfied, such as a tokenizer, staged dataset, or GPU. Review any additional guidance in the rationale. Verify that the benchmarks can run with your intended model and environment even if the requirements list is empty. [Using judge and scorer models](/guides/judge-and-scorer-models/) · [Using custom data](/guides/custom-data/)
+3. Extract `result.collection` after completion. Review its benchmarks and thresholds and edit the file to reflect your requirements. Keep credentials in Secrets.
+
+   ```bash
+   jq -e 'select(.status.state == "completed") | .result.collection | objects' \
+     generation.json > collection.json
+   ```
+
+4. Submit the reviewed collection. Send the `collection.json` object by itself. The rationale, explanation, status, and YAML are separate response fields. A successful create returns `201 Created` and a new `resource.id`.
+
+   ```bash
+   curl --silent --show-error --fail \
+     -H "Authorization: Bearer $EVALHUB_TOKEN" \
+     -H "X-Tenant: $TENANT" \
+     -H 'Content-Type: application/json' \
+     --data-binary @collection.json \
+     --output saved-collection.json \
+     "$EVALHUB_URL/api/v1/evaluations/collections"
+   ```
+
+5. Verify the saved collection by its ID.
+
+   ```bash
+   COLLECTION_ID=$(jq -er '.resource.id' saved-collection.json)
+
+   curl --silent --show-error --fail \
+     -H "Authorization: Bearer $EVALHUB_TOKEN" \
+     -H "X-Tenant: $TENANT" \
+     "$EVALHUB_URL/api/v1/evaluations/collections/$COLLECTION_ID"
+   ```
+
+You can now reference that collection ID in an evaluation job with your evaluation target. To remove the generation record separately, send `DELETE` to `$EVALHUB_URL$GENERATION_PATH` with the same authorization and tenant headers. A successful delete returns `204 No Content`. Subsequent polling of that generation URL returns `404`. [Collections](/guides/collections/)
+
+## Troubleshooting
+
+| What you see | What to check |
+| --- | --- |
+| The POST returns `503 collection_generation_not_configured` | EvalHub did not admit a generation job. Ask your administrator to check generation configuration, the worker image, and required guardrails readiness. |
+| The POST rejects or cannot verify a Secret reference | Check the Secret name, its tenant namespace, and your permission to read it. A Secret lookup outage can also return `503` with a different error code. |
+| Polling reports `model_failed` | Check the model ID, API base URL, DNS, network access, TLS trust, bearer credential, and tool-calling support. Run the tool-call check from a pod with equivalent network access. |
+| Polling reports `guardrails_rejected` | Read `status.error.category` for the reason, such as `unsupported_language`, `topic_relevance`, or `unsafe_output`. For an input rejection, revise the goal and submit a new request. A rejected proposal is unavailable to save. |
+| Polling reports `guardrails_unavailable` | Ask your administrator to check the internal guardrail service, worker authorization, and policy configuration. The job failed and has no proposal. |
+| Polling reports `no_relevant_benchmarks` | Check the providers available to the tenant and revise the goal or provider filter. |
