@@ -31,14 +31,33 @@ GENERATOR_MODEL=my-served-model
 GENERATOR_SECRET=generator-auth
 ```
 
-Set `EVALHUB_TOKEN` in your shell to the bearer token for the EvalHub API. Use the API base URL without a trailing slash or `/api/v1`. If the generator needs a bearer token, create a Secret in the EvalHub tenant using the exact key `api-key`. Use a protected file containing only the generator token, or reuse an existing Secret with this key.
+Set `EVALHUB_TOKEN` in your shell to the bearer token for the EvalHub API. Use the API base URL without a trailing slash or `/api/v1`.
+
+Create a generator Secret only when the endpoint needs a bearer token, a private CA certificate, or both. Choose the matching command below; each uses the exact keys EvalHub expects. Use protected files containing only the relevant material, or set `GENERATOR_SECRET` to the name of an existing Secret with these keys.
+
+Bearer token only:
 
 ```bash
 oc -n "$TENANT" create secret generic "$GENERATOR_SECRET" \
   --from-file=api-key=/secure/path/to/generator-token
 ```
 
-For a generator certificate signed by a private CA, include `--from-file=ca_cert=/secure/path/to/generator-ca.pem` when creating the Secret. A Secret can contain only `ca_cert` for a generator that requires no bearer token. EvalHub's service account reads the referenced Secret in the tenant namespace. If you cannot create a Secret there, ask your administrator to provision one. If neither credential nor CA material is needed, set `GENERATOR_SECRET=` to omit `model.auth`. [Model authentication](../model-authentication/)
+Private CA only:
+
+```bash
+oc -n "$TENANT" create secret generic "$GENERATOR_SECRET" \
+  --from-file=ca_cert=/secure/path/to/generator-ca.pem
+```
+
+Bearer token and private CA:
+
+```bash
+oc -n "$TENANT" create secret generic "$GENERATOR_SECRET" \
+  --from-file=api-key=/secure/path/to/generator-token \
+  --from-file=ca_cert=/secure/path/to/generator-ca.pem
+```
+
+If the endpoint needs neither, do not create a Secret and set `GENERATOR_SECRET=`; this omits `model.auth` from the request. EvalHub's service account reads a referenced Secret in the tenant namespace. If you cannot create one there, ask your administrator to provision it. [Model authentication](../model-authentication/)
 
 To verify tool calling, request a harmless function call. For a secured endpoint, add the generator's bearer authorization header to this curl request with your approved credential mechanism. For a private CA, add `--cacert /secure/path/to/generator-ca.pem`.
 
