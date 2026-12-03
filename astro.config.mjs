@@ -108,6 +108,7 @@ export default defineConfig({
             { label: 'Results & Scoring', slug: 'guides/results-and-scoring' },
             { label: 'Confidence Intervals', slug: 'guides/confidence-intervals' },
             { label: 'Collections', slug: 'guides/collections' },
+            { label: 'Generate a Collection', slug: 'guides/collection-generation' },
             { label: 'Administration', slug: 'guides/administration' },
             { label: 'Hardware Profiles', slug: 'guides/hardware-profiles' },
             { label: 'OpenTelemetry', slug: 'guides/opentelemetry' },
