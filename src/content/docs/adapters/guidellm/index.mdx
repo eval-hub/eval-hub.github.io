@@ -92,3 +92,9 @@ podman run \
   -v $(pwd)/job.json:/meta/job.json:ro \
   quay.io/evalhub/community-guidellm:latest
 ```
+
+## Staged tokenizer
+
+For synthetic data generation, stage a Hugging Face tokenizer directory with `test_data_ref` so it is available at `/test_data/tokenizer`. Set `parameters.processor` to `/test_data/tokenizer`. GuideLLM also accepts `parameters.tokenizer` as an alias, with `processor` taking precedence.
+
+A staged tokenizer lets the adapter generate synthetic inputs without fetching the tokenizer from Hugging Face. Keep `model.url` set to the endpoint under test. GuideLLM sends live requests to measure latency and throughput.

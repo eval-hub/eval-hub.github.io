@@ -114,3 +114,48 @@ podman run \
 - [Metrics](metrics/) — score semantics, aggregation, and the failure taxonomy
 - [Artifacts](artifacts/) — MLflow artifact layout and training-data selection
 - [Examples](examples/) — ready-to-run job specs for every scoring mode
+
+
+## Pre-recorded data
+
+Use the `atif_trajectory_default` benchmark to score a saved ATIF JSON trajectory, such as [this sample trajectory](https://github.com/eval-hub/eval-hub-contrib/blob/main/adapters/atif/tests/fixtures/harbor-timeout.trajectory.json). The sample includes a `schema_version`, `session_id`, agent metadata, and an ordered `steps` array. Steps record messages and can contain tool calls or observations.
+
+Set `test_data_ref.type` to `pre_recorded_data`. Choose a [supported storage source](/guides/custom-data/#pre-recorded-data) and supply the trajectory file in that format. Set `model.name` to the judge's model ID and reference a Secret containing `judge_url` and `judge_api-key`. With this Secret, you can omit `model.url`.
+
+ATIF requires [MLflow](/guides/mlflow/) for artifact persistence. Set the top-level `experiment.name` in the evaluation request. The adapter reports scores to EvalHub and uploads `atif/evaluation_results.json` to MLflow.
+
+### Example request with S3
+
+Upload the trajectory to the bucket and key shown below. Create the S3 credential Secret and model auth Secret in the job's namespace. For S3-compatible storage, configure the endpoint in the [S3 credential Secret](/guides/custom-data/#how-it-works).
+
+```json
+{
+  "name": "atif-pre-recorded-evaluation",
+  "experiment": {
+    "name": "atif-evaluations"
+  },
+  "model": {
+    "name": "my-judge-model",
+    "auth": {
+      "secret_ref": "atif-judge-auth"
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "atif_trajectory_default",
+      "provider_id": "atif",
+      "test_data_ref": {
+        "type": "pre_recorded_data",
+        "s3": {
+          "bucket": "atif-traces",
+          "key": "harbor-timeout.trajectory.json",
+          "secret_ref": "atif-s3-secret"
+        }
+      },
+      "parameters": {
+        "scoring_mode": "auto"
+      }
+    }
+  ]
+}
+```
