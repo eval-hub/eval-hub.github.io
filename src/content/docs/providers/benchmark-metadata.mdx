@@ -1,13 +1,20 @@
 ---
 title: "Benchmark Metadata"
-description: "Declare each benchmark's capabilities and requirements once in provider YAML so the UI, MCP clients, and request validation share one source of truth."
+description: "Declare each benchmark's capabilities and requirements once in provider YAML so provider validation and API responses share one source of truth, with job enforcement and UI rendering planned as follow-up."
 ---
 
 Every benchmark in a provider can declare a `metadata` block that describes what
 the benchmark needs: which kind of AI entity it evaluates, which model roles it
 resolves, whether it needs a tokenizer or test data, and which parameters it
-accepts. The UI, MCP clients and request validation read that one declaration
-instead of hard-coded per-benchmark rules.
+accepts. Provider declarations are validated when a provider loads or is
+registered, and read APIs return the block exactly as authored.
+
+Enforcement on submitted jobs and UI rendering are planned follow-up behavior,
+not current behavior. In this release the service does not reject a job because
+of a declaration — including requiring a model when a benchmark declares a
+`target` role — and the UI does not yet render parameters, roles, tokenizer or
+test-data requirements from it. See
+[What is not enforced yet](#what-is-not-enforced-yet).
 
 The block describes **capability, never values**. Models, credentials, dataset
 locations and parameter values stay in the evaluation job.
@@ -106,7 +113,8 @@ Declares the kind of AI entity the benchmark evaluates.
 
 Collections keep their existing derivation: a collection without an explicit
 `evaluation_targets` receives the de-duplicated, order-independent union of its
-benchmarks' values, and an explicit collection value is never overwritten. See
+benchmarks' values. An explicit, non-empty collection value takes precedence
+over that derived union. See
 [Collections](/guides/collections/#classifying-collections).
 
 ## `parameters`
@@ -124,7 +132,7 @@ job `parameters`, which hold the values a user supplies.
 | `enum` | array | Allowed for `string`, `integer` and `number`; every member must match `type`. |
 | `items` | object | `{type: <parameter type>}`. Required when `type` is `array`, rejected otherwise. Nested array parameters are not supported. |
 | `minimum`, `maximum` | number | Allowed for `integer` and `number` only, with `minimum <= maximum`. |
-| `description` | string | Shown by the UI and returned by MCP. An entry without one degrades to its bare name. |
+| `description` | string | Returned by the API and MCP, and planned to be shown by the UI. An entry without one degrades to its bare name. |
 
 - `type` is a closed JSON Schema subset: there is no `float` (use `number`,
   which covers integral and fractional values) and no union type.
@@ -155,7 +163,7 @@ Declares the model roles a benchmark resolves. Each entry is
 
 | Role | Meaning |
 |------|---------|
-| `target` | The evaluated entity. Declaring it is what makes a job require a model. |
+| `target` | The evaluated entity. Declaring it is intended to make a job require a model; that job-level rule is follow-up work, not current behavior. |
 | `judge` | Judges model output. Replaces the flat `judge_model` parameter. |
 | `scorer` | Scores findings. Replaces `scorer_model`. |
 | `grader` | Grades benchmark answers. Replaces `grader_model`. |
@@ -224,9 +232,10 @@ it from.
 - These cover the current adapter cases: `lm-evaluation-harness` derives the
   tokenizer from `model.name`, RULER uses `tokenizer_path` / `tokenizer_type`,
   and TruthfulQA takes an optional tokenizer repository.
-- `required: true` means a submission must yield a tokenizer: the declared
-  parameter is present, `source` resolves it deterministically (`model_name`,
-  `hf_repo`), or `default` is a usable literal.
+- `required: true` declares that a submission must yield a tokenizer: the
+  declared parameter is present, `source` resolves it deterministically
+  (`model_name`, `hf_repo`), or `default` is a usable literal. This is a
+  declaration only; job submission does not enforce it yet.
 
 ```yaml
 metadata:
@@ -246,7 +255,7 @@ it accepts.
 |-------|------|-------|
 | `requirement` | string | Required. One of `required`, `optional_with_alternatives`, `bundled`, `generated`. |
 | `accepted_types` | array | Subset of `data_set` and `pre_recorded_data` — exactly the `TestDataRef.type` values. Cross-validated against `requirement`. |
-| `example` | object | Optional. UI prefill only; it never reaches an adapter, the init container or the sidecar. |
+| `example` | object | Optional. Intended for UI prefill, which is follow-up work; it never reaches an adapter, the init container or the sidecar. |
 
 | `requirement` | Meaning |
 |---------------|---------|
@@ -296,15 +305,19 @@ Out of scope: `domains`, `tasks` and `modalities` stay where they are, and
 
 ## Validation and error reporting
 
+This section covers validation of the provider declaration only. Job requests are
+not validated against a declaration in this release; see
+[What is not enforced yet](#what-is-not-enforced-yet).
+
 Every error names the field path a caller can act on, for example
 `benchmarks[0].metadata.model_roles[1].role`.
 
 | Catalog | When it is validated | Failure |
 |---------|----------------------|---------|
 | Bundled providers (`config/providers/*.yaml`) | Provider loading, and `make validate-configs` | Loading fails with an error naming the path. |
-| User providers | `POST` / `PUT /api/v1/evaluations/providers` | `400 request validation failed`, with the same path in the message. |
+| User providers | `POST` / `PUT /api/v1/evaluations/providers` (provider registration) | `400 request validation failed`, with the same path in the message. |
 
-Rejected at load and at submit:
+Rejected when a provider loads or is registered:
 
 - an unknown key at any level, or a `schema_version` other than `1`;
 - a `metadata` key at provider level;
@@ -342,9 +355,10 @@ on a submitted job lands in follow-up work, so in this release:
 - The MCP server does not yet surface `evaluation_targets` or `modalities` from
   `search_benchmarks`, or the union from `discover_providers`.
 - Parameter inputs, role pickers, tokenizer and test-data requirements are
-  rendered from this block in the UI repository, not by the service.
+  planned to be rendered from this block in the UI repository. That rendering is
+  not implemented yet, and the service does not render them.
 - Adapters are unchanged: no adapter contract changes, because the metadata is
-  consumed by the service, the UI and MCP clients.
+  consumed by the service and returned through its API responses.
 
 ## Related
 

@@ -291,7 +291,7 @@ Classification metadata makes collections discoverable.
 
 If an explicitly supplied derived field is non-empty, EvalHub keeps that value instead of combining it with benchmark metadata. The returned benchmark-derived values are unions, so they describe everything represented by the collection; they do not guarantee that every benchmark supports every value.
 
-Benchmarks publish their classification values in the `metadata` block of their provider definition, so a provider author can state them once for the API, the UI and MCP clients. See [Benchmark Metadata](/providers/benchmark-metadata/).
+Benchmarks declare only `evaluation_targets` in the `metadata` block of their provider definition, as `metadata.evaluation_targets`, so a provider author can state them once for the API response. Benchmark `domains`, `tasks`, and `modalities` keep their existing benchmark-level locations and do not move into `metadata`. See [Benchmark Metadata](/providers/benchmark-metadata/).
 
 `category` remains accepted for backwards compatibility but is deprecated. New collections should use `domains`.
 

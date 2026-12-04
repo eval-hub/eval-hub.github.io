@@ -60,8 +60,9 @@ Metadata appears as an optional `agent` object on provider, benchmark, and colle
 
 :::note
 `target_type` is deprecated in favour of the benchmark-level
-`metadata.evaluation_targets` declaration. Both are accepted during the
-transition, and the metadata union is authoritative for new consumers. See
+`metadata.evaluation_targets` declaration. MCP does not yet expose
+`evaluation_targets`, so MCP consumers should keep filtering with `target_type`
+until it is available through MCP. See
 [Benchmark Metadata](/providers/benchmark-metadata/#evaluation_targets).
 :::
 

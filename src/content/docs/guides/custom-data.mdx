@@ -29,7 +29,7 @@ The init container expects credentials from a **Kubernetes Secret** mounted at `
 
 `test_data_ref.type` tells EvalHub how to interpret the staged data. It defaults to `data_set` when omitted.
 
-A provider can also declare, per benchmark, whether test data is required and which types it accepts — `metadata.test_data.requirement` and `metadata.test_data.accepted_types`. Those declarations drive discovery and UI hints today; enforcement on submitted jobs is not in place yet. See [Benchmark Metadata](/providers/benchmark-metadata/#test_data).
+A provider can also declare, per benchmark, whether test data is required and which types it accepts — `metadata.test_data.requirement` and `metadata.test_data.accepted_types`. Those declarations are available for discovery; using them to drive UI hints is future work. Enforcement on submitted jobs is not in place yet. See [Benchmark Metadata](/providers/benchmark-metadata/#test_data).
 
 | Type | Description |
 |------|-------------|
