@@ -19448,6 +19448,14 @@ benchmarks:
       lower_is_better: false
 
 parameters:
+  - name: save_sample_results
+    type: boolean
+    default: false
+    description: Opt in to per-task contributions to existing pass_rate. Configured persistence errors fail the job.
+  - name: data_dir
+    type: string
+    default: null
+    description: Staged tasks.jsonl directory; automatically uses /test_data when mounted, independently of sample export. Each row requires unique sample_id, instruction and reference_calls.
   - name: tool_server_url
     type: string
     default: &quot;&quot;
@@ -19457,8 +19465,8 @@ parameters:
       without it fail in the adapter.
   - name: num_tasks
     type: integer
-    default: 5
-    description: Number of tasks to run.
+    default: null
+    description: Optional task cap. Defaults to all staged records, or five inline/generated tasks. Explicit caps report loaded, selected and dropped counts.
   - name: max_steps
     type: integer
     default: null
@@ -19648,6 +19656,14 @@ data:
           lower_is_better: false
 
     parameters:
+      - name: save_sample_results
+        type: boolean
+        default: false
+        description: Opt in to per-task contributions to existing pass_rate. Configured persistence errors fail the job.
+      - name: data_dir
+        type: string
+        default: null
+        description: Staged tasks.jsonl directory; automatically uses /test_data when mounted, independently of sample export. Each row requires unique sample_id, instruction and reference_calls.
       - name: tool_server_url
         type: string
         default: &quot;&quot;
@@ -19657,8 +19673,8 @@ data:
           without it fail in the adapter.
       - name: num_tasks
         type: integer
-        default: 5
-        description: Number of tasks to run.
+        default: null
+        description: Optional task cap. Defaults to all staged records, or five inline/generated tasks. Explicit caps report loaded, selected and dropped counts.
       - name: max_steps
         type: integer
         default: null
@@ -20060,7 +20076,7 @@ data:
           Increase for slow endpoints or long-context models.
 </pre> </details> </div> </div> </aside> </div> <footer class="catalog-footer">
 Catalog synced from  <a href="https://github.com/eval-hub/eval-hub-contrib/tree/main" target="_blank" rel="noopener noreferrer"> eval-hub/eval-hub-contrib@main </a> 
-at Dec 4, 2026, 11:49 AM.
+at Dec 4, 2026, 2:54 PM.
 </footer> </div> <script type="module" src="/_astro/ProviderCatalog.astro_astro_type_script_index_0_lang.-hqmyugb.js"></script>
 <div class="sl-heading-wrapper level-h2"><h2 id="applying-a-configmap">Applying a ConfigMap</h2><a class="sl-anchor-link" href="#applying-a-configmap"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentcolor" d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 0 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 1 0-1.42-1.42Zm8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 0 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 1 0 1.42 1.42l3.88-3.89a4.49 4.49 0 0 0 0-6.33ZM8.83 15.17a1 1 0 0 0 1.1.22 1 1 0 0 0 .32-.22l4.92-4.92a1 1 0 0 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42Z"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Applying a ConfigMap”</span></a></div>
 <p>After downloading a ConfigMap YAML, apply it to your cluster:</p>
