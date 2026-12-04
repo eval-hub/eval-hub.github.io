@@ -250,6 +250,7 @@ export default defineConfig({
           label: 'Providers',
           items: [
             { label: 'Provider Catalog', slug: 'providers/catalog' },
+            { label: 'Benchmark Metadata', slug: 'providers/benchmark-metadata' },
           ],
         },
         {

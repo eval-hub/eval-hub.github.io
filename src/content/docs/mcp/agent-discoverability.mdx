@@ -58,6 +58,14 @@ Metadata appears as an optional `agent` object on provider, benchmark, and colle
 | `hints` | `string[]` | Operational guidance for constructing job requests — model naming, secrets, parameter gotchas. |
 | `result_interpretation` | `string[]` | How to read results — metric direction, baselines, what "good" looks like. |
 
+:::note
+`target_type` is deprecated in favour of the benchmark-level
+`metadata.evaluation_targets` declaration. MCP does not yet expose
+`evaluation_targets`, so MCP consumers should keep filtering with `target_type`
+until it is available through MCP. See
+[Benchmark Metadata](/providers/benchmark-metadata/#evaluation_targets).
+:::
+
 ### Benchmark-level fields
 
 Benchmarks can override provider defaults with a nested `agent` block:

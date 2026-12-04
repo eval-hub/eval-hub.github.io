@@ -447,6 +447,31 @@ The response contains the full `ProviderResource` including a generated `id`.
 Save this — you reference the provider ID when submitting evaluations to tell
 EvalHub which framework to use.
 
+### Declaring benchmark metadata
+
+Each benchmark can also carry a `metadata` block that tells the UI, MCP clients
+and request validation what the benchmark needs — the kind of entity it
+evaluates, the model roles it resolves, whether it needs a tokenizer or test
+data, and the parameters it accepts. Declare it per benchmark; a provider has no
+metadata block of its own.
+
+```yaml
+benchmarks:
+  - id: my-accuracy-test
+    metadata:
+      schema_version: 1
+      evaluation_targets: [model]
+      model_roles:
+        - role: target
+          required: true
+```
+
+`schema_version: 1` and a non-empty `evaluation_targets` are required whenever
+the block is present, and unknown keys are rejected. Benchmarks without
+`metadata` keep today's behavior, so you can add it incrementally. See
+[Benchmark Metadata](/providers/benchmark-metadata/) for every section, the
+accepted enums, and the validation error paths.
+
 ### GPU configuration
 
 If your adapter needs GPU resources, add a `gpu` block:
