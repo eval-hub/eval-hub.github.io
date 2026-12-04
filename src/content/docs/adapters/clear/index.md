@@ -66,7 +66,44 @@ Job `experiment.name` (JobSpec `experiment_name`) is the preferred experiment fo
 
 ## Pre-recorded data
 
-CLEAR can evaluate agent responses that were **already generated** rather than calling a live model at evaluation time. Set `test_data_ref.type` to `pre_recorded_data` and point it at your recorded responses; `model.url` can then be left empty. See [Using Custom Data → Pre-recorded data](/guides/custom-data/#pre-recorded-data) for details.
+Use the `agentic-evaluation` benchmark to score a saved agent trace. Put a CLEAR-compatible JSON trace, such as [this example](https://github.com/eval-hub/eval-hub-contrib/blob/main/adapters/clear/examples/input-traces/tr-236907d3019ea2a5f8e81baeb258753b.json), on your test data source. For a PVC, put the file at the root of the claim in the job's namespace.
+
+The sample is organized around a `trace_id` and a list of `spans`. Each span records an operation's inputs, outputs, timing, and status. A `parent_span_id` links it to the enclosing operation. Use this span-based format for CLEAR.
+
+Set `test_data_ref.type` to `pre_recorded_data` and `parameters.eval_model_name` to the judge's model ID. Use `provider: openai` and `inference_backend: endpoint` in the benchmark parameters for an OpenAI-compatible judge. To omit `model.url`, reference a model-auth Secret containing `judge_url` and `judge_api-key`. The judge still needs to be reachable from the evaluation pod. See [Using Custom Data](/guides/custom-data/#pre-recorded-data).
+
+### Example request with a PVC
+
+This request assumes the job's namespace contains the `clear-traces` PVC with a CLEAR JSON trace and the `clear-judge-auth` Secret with the judge URL and API key. See the [supported storage sources](/guides/custom-data/#pre-recorded-data) for other ways to provide the trace.
+
+```json
+{
+  "name": "clear-pre-recorded-evaluation",
+  "model": {
+    "name": "my-judge-model",
+    "auth": {
+      "secret_ref": "clear-judge-auth"
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "agentic-evaluation",
+      "provider_id": "ibm-clear",
+      "test_data_ref": {
+        "type": "pre_recorded_data",
+        "pvc": {
+          "claim_name": "clear-traces"
+        }
+      },
+      "parameters": {
+        "eval_model_name": "my-judge-model",
+        "inference_backend": "endpoint",
+        "provider": "openai"
+      }
+    }
+  ]
+}
+```
 
 ## Model-auth Secret and judge routing
 

@@ -13,6 +13,57 @@ The submissions below keep URLs/API keys out of `parameters` and select the
 judge and embedding models using the [Ragas mapping](/adapters/ragas/configuration/#model-auth-secret).
 The embedding endpoint must implement `/v1/embeddings`.
 
+## Pre-recorded data
+
+Use `ragas_rag_default` or `ragas_rag_full` to score saved RAG responses. Each JSONL record
+contains a question, a saved answer, the retrieved passages, and a reference
+answer. Save this example as `ragas-pre-recorded.jsonl` and upload it to S3.
+
+```jsonl
+{"user_input":"What is the capital of France?","response":"Paris is the capital of France.","retrieved_contexts":["Paris is the capital of France."],"reference":"Paris is the capital of France."}
+```
+
+Create two Secrets in the evaluation job's namespace. The model-auth Secret
+contains `judge_url` and `judge_api-key`. The S3 credential Secret gives the
+job access to the dataset. See [Using Custom Data](/guides/custom-data/#pre-recorded-data).
+
+The example runs only `faithfulness`, which checks whether the retrieved
+passages support the saved answer and uses only a judge. With the judge configured in the Secret, you can omit `model.url`.
+
+```json
+{
+  "name": "ragas-pre-recorded-faithfulness",
+  "model": {
+    "name": "judge-model",
+    "auth": {
+      "secret_ref": "ragas-model-auth"
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "ragas_rag_default",
+      "provider_id": "ragas",
+      "test_data_ref": {
+        "type": "pre_recorded_data",
+        "s3": {
+          "bucket": "my-bucket",
+          "key": "ragas-pre-recorded.jsonl",
+          "secret_ref": "evalhub-s3-credentials"
+        }
+      },
+      "parameters": {
+        "metrics": ["faithfulness"]
+      }
+    }
+  ]
+}
+```
+
+If you select a metric that uses embeddings, such as `answer_relevancy`,
+provide an embeddings endpoint. When `model.url` is omitted, configure
+`embedding_url` and `embedding_api-key` in the model-auth Secret and select the
+embedding model with `parameters.embedding_model`.
+
 ## End-to-End RAG Evaluation
 
 This example walks through evaluating a RAG pipeline from dataset preparation to results retrieval using the EvalHub SDK CLI.
