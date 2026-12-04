@@ -111,6 +111,14 @@ Declares the kind of AI entity the benchmark evaluates.
 - `ai_app` and `rag_system` exist so that evaluating an application, or a retrieval-augmented pipeline, is not forced into `agent`.
 - Replaces the top-level `benchmarks[].evaluation_targets` field, which stays readable as a deprecated alias. When both are present, `metadata.evaluation_targets` wins.
 
+Read APIs return the declaration exactly as authored. MCP reports the effective
+value instead: `search_benchmarks` and `get_benchmark` return each benchmark's
+`evaluation_targets` and `modalities` plus its benchmark-level `agent` guidance,
+and `discover_providers` returns the de-duplicated union of the targets a
+provider's benchmarks declare. Fields a benchmark does not declare are omitted
+rather than defaulted. See
+[MCP Tools](/mcp/tools/#tool-search_benchmarks).
+
 Collections keep their existing derivation: a collection without an explicit
 `evaluation_targets` receives the de-duplicated, order-independent union of its
 benchmarks' values. An explicit, non-empty collection value takes precedence
@@ -352,8 +360,6 @@ on a submitted job lands in follow-up work, so in this release:
 - Whether a job needs a model is still derived the way it is today. The rule that
   a job requires a target model only when a resolved benchmark declares the
   `target` role is the intended end state, not current behavior.
-- The MCP server does not yet surface `evaluation_targets` or `modalities` from
-  `search_benchmarks`, or the union from `discover_providers`.
 - Parameter inputs, role pickers, tokenizer and test-data requirements are
   planned to be rendered from this block in the UI repository. That rendering is
   not implemented yet, and the service does not render them.

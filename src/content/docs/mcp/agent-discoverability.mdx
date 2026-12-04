@@ -38,7 +38,7 @@ sequenceDiagram
 
 1. **Discover** — match user intent to `evaluates` tags and `recommended_when` conditions
 2. **Execute** — read `hints` before submitting a job
-3. **Interpret** — use `result_interpretation` and benchmark `score_ranges` to explain scores
+3. **Interpret** — use `result_interpretation` and benchmark `score_ranges` to explain scores; `search_benchmarks` and `get_benchmark` return the benchmark-level `agent` block that carries them
 
 The [MCP server](/mcp/) exposes this loop through tools (`discover_providers`, `submit_evaluation`, `get_job_status`) and resources (`evalhub://providers`). See [Evaluation-Driven Development](/guides/evaluation-driven-development/) for the full Define → Measure → Iterate workflow.
 
@@ -60,9 +60,12 @@ Metadata appears as an optional `agent` object on provider, benchmark, and colle
 
 :::note
 `target_type` is deprecated in favour of the benchmark-level
-`metadata.evaluation_targets` declaration. MCP does not yet expose
-`evaluation_targets`, so MCP consumers should keep filtering with `target_type`
-until it is available through MCP. See
+`metadata.evaluation_targets` declaration. MCP surfaces the replacement: every
+`discover_providers` result carries `evaluation_targets`, the de-duplicated union
+of the targets its benchmarks declare, and `search_benchmarks` and
+`get_benchmark` return the declared list per benchmark. `target_type` still
+works, so existing filters keep working — new consumers should read
+`evaluation_targets`. See
 [Benchmark Metadata](/providers/benchmark-metadata/#evaluation_targets).
 :::
 
@@ -200,6 +203,7 @@ Example response:
       "summary": "Red-team an LLM for safety vulnerabilities, toxicity, and OWASP risks",
       "target_type": "model",
       "evaluates": ["safety", "security", "red_teaming", "toxicity"],
+      "evaluation_targets": ["model"],
       "hints": [
         "The model endpoint must support OpenAI-compatible chat completions",
         "The 'quick' benchmark runs a single DAN probe for fast smoke testing (~2 min)"
@@ -221,7 +225,9 @@ Example response:
 
 Alternatively, read the `evalhub://providers` resource and filter client-side. Prefer `discover_providers` when you need structured, filtered summaries.
 
-See [MCP Tools — discover_providers](/mcp/tools/#discover_providers) for parameter details.
+`evaluation_targets` is the union across the provider's benchmarks, so it answers "what can this provider evaluate" rather than "what does this benchmark evaluate". Call `search_benchmarks` or `get_benchmark` for the per-benchmark declaration, and to read each benchmark's own `agent` guidance, including its `score_ranges`.
+
+See [MCP Tools — discover_providers](/mcp/tools/#tool-discover_providers) for parameter details.
 
 </TabItem>
 </Tabs>

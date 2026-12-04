@@ -40,6 +40,7 @@ Find model providers that evaluate safety:
       "summary": "Red-team an LLM for safety vulnerabilities, toxicity, and OWASP risks",
       "target_type": "model",
       "evaluates": ["safety", "security", "red_teaming", "toxicity"],
+      "evaluation_targets": ["model"],
       "hints": [
         "The model endpoint must support OpenAI-compatible chat completions",
         "The 'quick' benchmark runs a single DAN probe for fast smoke testing (~2 min)"
@@ -76,6 +77,143 @@ The response includes a `_meta` object with diagnostic fields useful for debuggi
 - Prefer this tool over reading `evalhub://providers` when you need filtered, agent-oriented summaries.
 - `recommended_when` and `complements` are returned for display; they are not filterable parameters.
 - See [Agent Discoverability](/mcp/agent-discoverability/) for the full metadata model.
+
+### Response field: `evaluation_targets`
+
+Each provider carries `evaluation_targets`: the de-duplicated union of the targets its benchmarks declare, sorted alphabetically. Targets are declared per benchmark, so a provider whose benchmarks span models and agents reports both.
+
+| Value | Meaning |
+| ----- | ------- |
+| `model` | Evaluates a model (weights served behind an endpoint) |
+| `agent` | Evaluates an agent, including its tool use and multi-turn behavior |
+| `ai_app` | Evaluates an application end to end |
+| `rag_system` | Evaluates a retrieval-augmented pipeline |
+
+The field is omitted for a provider whose benchmarks declare no targets. `target_type` is the older provider-level answer and is not a substitute: it is deprecated in favour of the benchmark-level declaration, and only covers `model`, `agent`, and `inference_server`. See [Benchmark Metadata](/providers/benchmark-metadata/#evaluation_targets).
+
+---
+
+## Tool: search_benchmarks
+
+Search the live benchmark catalog and return matching benchmarks with their `id` and owning `provider_id`. Use this when you need actual benchmark IDs for `create_collection` or `submit_evaluation`. Each result also carries the benchmark's declared metadata: `evaluation_targets`, `modalities`, and the benchmark-level `agent` guidance.
+
+### Parameters
+
+| Parameter     | Type     | Required | Description                                                                          |
+| ------------- | -------- | -------- | ------------------------------------------------------------------------------------ |
+| `query`       | string   | No       | Case-insensitive substring matched against benchmark id, name, description, and tags |
+| `labels`      | string[] | No       | Filter to benchmarks tagged with **all** of these labels (case-insensitive)          |
+| `category`    | string   | No       | Filter by benchmark category, e.g. `safety`, `reasoning`, `instruction_following`    |
+| `provider_id` | string   | No       | Filter to benchmarks belonging to this provider                                      |
+| `limit`       | int      | No       | Maximum number of benchmarks to return (default 50)                                  |
+
+### Example request
+
+Find instruction-following benchmarks:
+
+```json
+{
+  "query": "instruction",
+  "labels": ["instruction_following"],
+  "limit": 10
+}
+```
+
+### Example response
+
+```json
+{
+  "benchmarks": [
+    {
+      "id": "ifeval",
+      "provider_id": "lm_evaluation_harness",
+      "name": "IFEval",
+      "description": "Evaluates instruction following in large language models",
+      "category": "instruction_following",
+      "metrics": ["prompt_strict_acc"],
+      "tags": ["instruction_following"],
+      "primary_score": { "metric": "prompt_strict_acc" },
+      "evaluation_targets": ["model"],
+      "modalities": ["text"],
+      "agent": {
+        "result_interpretation": "Higher is better. Measures how well the model follows verifiably checkable instructions.",
+        "score_ranges": [
+          { "range": "0.0-0.5", "meaning": "Weak instruction following" },
+          { "range": "0.5-1.0", "meaning": "Strong instruction following" }
+        ]
+      }
+    }
+  ],
+  "total": 1
+}
+```
+
+### Benchmark metadata in results
+
+| Field | Description |
+| ----- | ----------- |
+| `evaluation_targets` | The effective target list: the benchmark's `metadata.evaluation_targets`, falling back to the deprecated top-level `evaluation_targets` alias. Values are `model`, `agent`, `ai_app`, or `rag_system`. |
+| `modalities` | Data modalities the benchmark uses, e.g. `text`, `vision`, or `multimodal`. Declared on the benchmark, not inside `metadata`. |
+| `agent` | Benchmark-level agent guidance: `result_interpretation` (string) and `score_ranges` (array of `{range, meaning}` objects). |
+| `total` | Number of benchmarks that matched the filters, counted before `limit` is applied. |
+
+### Notes
+
+- `total` counts every match; the `benchmarks` array holds at most `limit` entries.
+- `evaluation_targets`, `modalities`, and `agent` are omitted when the benchmark declares nothing for them, so the response stays additive for existing clients. A missing field means "not declared", not "not applicable".
+- Prefer this tool over `discover_providers` when you need benchmark IDs — `discover_providers` returns provider-level metadata only.
+- See [Benchmark Metadata](/providers/benchmark-metadata/) for how benchmarks declare these values.
+
+---
+
+## Tool: get_benchmark
+
+Look up a single benchmark by ID. Returns the same benchmark object that `search_benchmarks` returns, including the `provider_id` required to run it, `pass_criteria`, and the declared `evaluation_targets`, `modalities`, and benchmark-level `agent` guidance.
+
+### Parameters
+
+| Parameter      | Type   | Required | Description                                                                                          |
+| -------------- | ------ | -------- | ---------------------------------------------------------------------------------------------------- |
+| `benchmark_id` | string | Yes      | ID of the benchmark to look up (e.g. `ifeval`, `toxigen`, `mmlu`)                                    |
+| `provider_id`  | string | No       | Owning provider ID, used to disambiguate when the same benchmark ID is offered by multiple providers |
+
+### Example request
+
+```json
+{
+  "benchmark_id": "ifeval",
+  "provider_id": "lm_evaluation_harness"
+}
+```
+
+### Example response
+
+```json
+{
+  "id": "ifeval",
+  "provider_id": "lm_evaluation_harness",
+  "name": "IFEval",
+  "description": "Evaluates instruction following in large language models",
+  "category": "instruction_following",
+  "metrics": ["prompt_strict_acc"],
+  "pass_criteria": { "threshold": 0.7 },
+  "evaluation_targets": ["model"],
+  "modalities": ["text"],
+  "agent": {
+    "result_interpretation": "Higher is better. Measures how well the model follows verifiably checkable instructions.",
+    "score_ranges": [
+      { "range": "0.0-0.5", "meaning": "Weak instruction following" },
+      { "range": "0.5-1.0", "meaning": "Strong instruction following" }
+    ]
+  }
+}
+```
+
+### Notes
+
+- If the ID is offered by multiple providers and `provider_id` is omitted, the tool returns an ambiguity error listing the providers.
+- `evaluation_targets`, `modalities`, and `agent` follow the same rules as in [`search_benchmarks`](#tool-search_benchmarks): each is omitted when the benchmark declares nothing for it.
+- Use `search_benchmarks` when you do not know the benchmark ID yet, or when you need the provider ID for a benchmark you only know by name.
 
 ---
 
