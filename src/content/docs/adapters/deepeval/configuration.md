@@ -47,7 +47,12 @@ The DeepEval adapter uses the standard EvalHub `JobSpec` structure:
 | `provider_id` | string | Must be `"deepeval"` | `"deepeval"` |
 | `benchmark_id` | string | Benchmark to run (see [Benchmarks](benchmarks/)) | `"faithfulness"` |
 | `model.name` | string | Name of the evaluated model | `"gpt-4o"` |
-| `model.url` | string | OpenAI-compatible endpoint for the evaluated model | `"https://api.openai.com/v1"` |
+
+Set `model.url` to the OpenAI-compatible endpoint for the evaluated model when
+the job needs that endpoint. For [pre-recorded evaluations](/adapters/deepeval/examples/#pre-recorded-data),
+the dataset already contains the model outputs. You can omit `model.url` and
+configure the judge through `model.auth.secret_ref` with `judge_url` and
+`judge_api-key`.
 
 ### Optional Parameters
 
