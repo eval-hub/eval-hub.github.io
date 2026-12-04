@@ -13,6 +13,65 @@ DeepEval's [judge mapping](/adapters/deepeval/configuration/#model-auth-secret).
 Keep URLs and API keys out of `parameters`; the submissions below reference
 the Secret by name.
 
+## Pre-recorded data
+
+Use DeepEval to score saved model outputs with an OpenAI-compatible judge.
+For the five single-turn benchmarks below, each CSV row contains one input and
+its saved output. Choose the benchmark ID and provide the corresponding columns.
+
+| Benchmark ID | CSV columns |
+|---|---|
+| `relevancy` | `input`, `actual_output` |
+| `faithfulness` | `input`, `actual_output`, `retrieval_context` |
+| `hallucination` | `input`, `actual_output`, `context` |
+| `correctness` | `input`, `actual_output`, `expected_output` |
+| `summarization` | `input` (source text), `actual_output` (saved summary) |
+
+For example, save this dataset as `relevancy.csv`:
+
+```csv
+input,actual_output
+"What is the capital of France?","Paris is the capital of France."
+```
+
+Upload the CSV to S3 and create the dataset credential Secret in the job's
+namespace. For other storage options, see [Using Custom Data](/guides/custom-data/#pre-recorded-data).
+
+Set `model.name` to the judge's model ID and reference a model-auth Secret
+containing `judge_url` and `judge_api-key`. With this Secret, you can omit `model.url`.
+
+```json
+{
+  "name": "deepeval-pre-recorded-relevancy",
+  "model": {
+    "name": "judge-model",
+    "auth": {
+      "secret_ref": "deepeval-model-auth"
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "relevancy",
+      "provider_id": "deepeval",
+      "test_data_ref": {
+        "type": "pre_recorded_data",
+        "s3": {
+          "bucket": "my-bucket",
+          "key": "deepeval-datasets/relevancy.csv",
+          "secret_ref": "evalhub-s3-credentials"
+        }
+      },
+      "parameters": {
+        "dataset_format": "csv"
+      }
+    }
+  ]
+}
+```
+
+To run another benchmark from the table, change `benchmarks[0].id` and
+`test_data_ref.s3.key` to match its CSV.
+
 ## Faithfulness Evaluation
 
 Evaluates whether a RAG pipeline's responses are supported by the retrieved context.
