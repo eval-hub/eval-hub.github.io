@@ -7,6 +7,8 @@ Some benchmarks use a second model to judge or score the evaluated model's outpu
 
 The exact parameter name and format are benchmark-specific: a provider may call the model a **judge**, **grader**, or **scorer**. Follow the relevant benchmark documentation for its parameter shape. The Secret and sidecar connection behavior described here is shared by the supported model-authentication flow.
 
+Providers declare the roles their benchmarks resolve in benchmark metadata (`metadata.model_roles`), including whether a role is required and whether it needs a separate connection. See [Benchmark Metadata](/providers/benchmark-metadata/#model_roles).
+
 For the sidecar's credential handling details, see [Model Authentication](/guides/model-authentication/). For collection job basics, see [Collections](/guides/collections/).
 
 ## Before you start

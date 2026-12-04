@@ -286,10 +286,12 @@ Classification metadata makes collections discoverable.
 | `domains` | High-level evaluation domains, such as `knowledge_and_reasoning`, `grounded_document_understanding`, or `trustworthiness` | Explicit collection value, or the union of values from its benchmarks |
 | `tasks` | Evaluation tasks, such as `reasoning`, `rag`, `safety`, or `code_generation` | Explicit collection value, or the union of values from its benchmarks |
 | `modalities` | Data modalities, such as `text`, `vision`, or `multimodal` | Explicit collection value, or the union of values from its benchmarks |
-| `evaluation_targets` | Types of entities described by the evaluation, such as `model` or `agent` | Explicit collection value, or the union of values from its benchmarks |
+| `evaluation_targets` | Types of entities described by the evaluation, such as `model` or `agent`. Benchmarks declare them in `metadata.evaluation_targets`. | Explicit collection value, or the union of values from its benchmarks |
 | `industries` | Collection-level business context, such as `health`, `telco`, `financial`, or `government` | Set explicitly on the collection; it is not derived from benchmarks |
 
 If an explicitly supplied derived field is non-empty, EvalHub keeps that value instead of combining it with benchmark metadata. The returned benchmark-derived values are unions, so they describe everything represented by the collection; they do not guarantee that every benchmark supports every value.
+
+Benchmarks publish their classification values in the `metadata` block of their provider definition, so a provider author can state them once for the API, the UI and MCP clients. See [Benchmark Metadata](/providers/benchmark-metadata/).
 
 `category` remains accepted for backwards compatibility but is deprecated. New collections should use `domains`.
 
