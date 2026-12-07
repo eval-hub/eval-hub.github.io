@@ -141,6 +141,13 @@ bundled and user providers alike. There are no defaults to materialize.</p>
 <li><code dir="auto">ai_app</code> and <code dir="auto">rag_system</code> exist so that evaluating an application, or a retrieval-augmented pipeline, is not forced into <code dir="auto">agent</code>.</li>
 <li>Replaces the top-level <code dir="auto">benchmarks[].evaluation_targets</code> field, which stays readable as a deprecated alias. When both are present, <code dir="auto">metadata.evaluation_targets</code> wins.</li>
 </ul>
+<p>Read APIs return the declaration exactly as authored. MCP reports the effective
+value instead: <code dir="auto">search_benchmarks</code> and <code dir="auto">get_benchmark</code> return each benchmark’s
+<code dir="auto">evaluation_targets</code> and <code dir="auto">modalities</code> plus its benchmark-level <code dir="auto">agent</code> guidance,
+and <code dir="auto">discover_providers</code> returns the de-duplicated union of the targets a
+provider’s benchmarks declare. Fields a benchmark does not declare are omitted
+rather than defaulted. See
+<a href="/mcp/tools/#tool-search_benchmarks">MCP Tools</a>.</p>
 <p>Collections keep their existing derivation: a collection without an explicit
 <code dir="auto">evaluation_targets</code> receives the de-duplicated, order-independent union of its
 benchmarks’ values. An explicit, non-empty collection value takes precedence
@@ -531,8 +538,6 @@ contradicts a declared parameter schema, and a missing or mismatched
 <li>Whether a job needs a model is still derived the way it is today. The rule that
 a job requires a target model only when a resolved benchmark declares the
 <code dir="auto">target</code> role is the intended end state, not current behavior.</li>
-<li>The MCP server does not yet surface <code dir="auto">evaluation_targets</code> or <code dir="auto">modalities</code> from
-<code dir="auto">search_benchmarks</code>, or the union from <code dir="auto">discover_providers</code>.</li>
 <li>Parameter inputs, role pickers, tokenizer and test-data requirements are
 planned to be rendered from this block in the UI repository. That rendering is
 not implemented yet, and the service does not render them.</li>
