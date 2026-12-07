@@ -40,6 +40,7 @@ Find model providers that evaluate safety:
       "summary": "Red-team an LLM for safety vulnerabilities, toxicity, and OWASP risks",
       "target_type": "model",
       "evaluates": ["safety", "security", "red_teaming", "toxicity"],
+      "evaluation_targets": ["model"],
       "hints": [
         "The model endpoint must support OpenAI-compatible chat completions",
         "The 'quick' benchmark runs a single DAN probe for fast smoke testing (~2 min)"
@@ -77,6 +78,164 @@ The response includes a `_meta` object with diagnostic fields useful for debuggi
 - `recommended_when` and `complements` are returned for display; they are not filterable parameters.
 - See [Agent Discoverability](/mcp/agent-discoverability/) for the full metadata model.
 
+### Response field: `evaluation_targets`
+
+Each provider carries `evaluation_targets`: the de-duplicated union of the targets its benchmarks declare, sorted alphabetically. Targets are declared per benchmark, so a provider whose benchmarks span models and agents reports both.
+
+| Value | Meaning |
+| ----- | ------- |
+| `model` | Evaluates a model (weights served behind an endpoint) |
+| `agent` | Evaluates an agent, including its tool use and multi-turn behavior |
+| `ai_app` | Evaluates an application end to end |
+| `rag_system` | Evaluates a retrieval-augmented pipeline |
+
+The field is omitted for a provider whose benchmarks declare no targets. `target_type` is the older provider-level answer and is not a substitute: it is deprecated in favour of the benchmark-level declaration, and only covers `model`, `agent`, and `inference_server`. See [Benchmark Metadata](/providers/benchmark-metadata/#evaluation_targets).
+
+---
+
+## Tool: search_benchmarks
+
+Search the live benchmark catalog and return matching benchmarks with their `id` and owning `provider_id`. Use this when you need actual benchmark IDs for `create_collection` or `submit_evaluation`. Each result also carries the benchmark's declared metadata: `evaluation_targets`, `modalities`, and the benchmark-level `agent` guidance.
+
+### Parameters
+
+| Parameter     | Type     | Required | Description                                                                          |
+| ------------- | -------- | -------- | ------------------------------------------------------------------------------------ |
+| `query`       | string   | No       | Case-insensitive substring matched against benchmark id, name, description, and tags |
+| `labels`      | string[] | No       | Filter to benchmarks tagged with **all** of these labels (case-insensitive)          |
+| `category`    | string   | No       | Filter by benchmark category, e.g. `safety`, `reasoning`, `instruction_following`    |
+| `provider_id` | string   | No       | Filter to benchmarks belonging to this provider                                      |
+| `limit`       | int      | No       | Maximum number of benchmarks to return (default 50)                                  |
+
+### Example request
+
+Find instruction-following benchmarks:
+
+```json
+{
+  "query": "instruction",
+  "labels": ["instruction_following"],
+  "limit": 10
+}
+```
+
+### Example response
+
+A single query can match benchmarks from more than one collection. Here both `ifeval` (from `instruction-following-v1`) and `leaderboard_ifeval` (from `leaderboard-v2`) carry the `instruction_following` label, so the search returns both.
+
+```json
+{
+  "benchmarks": [
+    {
+      "id": "ifeval",
+      "provider_id": "lm_evaluation_harness",
+      "name": "Instruction Following Evaluation (IFEval)",
+      "description": "541 prompts with 25 verifiable instruction types covering length, keyword, format, JSON structure, and language constraints — evaluates strict adherence to explicit formatting requirements. Scored at both prompt level and instruction level. Metric: inst_level_strict_acc. Use 0-shot with chat template.",
+      "category": "instruction_following",
+      "metrics": ["prompt_level_strict_acc", "inst_level_strict_acc", "prompt_level_loose_acc", "inst_level_loose_acc"],
+      "tags": ["instruction_following", "chat", "lm_eval"],
+      "primary_score": { "metric": "inst_level_strict_acc" },
+      "evaluation_targets": ["model"],
+      "modalities": ["text"],
+      "agent": {
+        "result_interpretation": "Instruction-following accuracy; higher is better.",
+        "score_ranges": [
+          { "range": "0.0-0.6", "meaning": "Below default pass threshold" },
+          { "range": "0.6-1.0", "meaning": "Meets default pass threshold (0.6 or above)" }
+        ]
+      }
+    },
+    {
+      "id": "leaderboard_ifeval",
+      "provider_id": "lm_evaluation_harness",
+      "name": "Precise instruction adherence",
+      "description": "Tests how exactly the model follows formatting, length, keyword, and structural constraints. Scores above 65 indicate consistent adherence; below 55 suggests SFT or template issues.",
+      "category": "instruction_following",
+      "metrics": ["prompt_level_strict_acc", "inst_level_strict_acc", "prompt_level_loose_acc", "inst_level_loose_acc"],
+      "tags": ["instruction_following", "lm_eval"],
+      "primary_score": { "metric": "inst_level_strict_acc" },
+      "evaluation_targets": ["model"],
+      "modalities": ["text"],
+      "agent": {
+        "result_interpretation": "Instruction-following accuracy; higher is better.",
+        "score_ranges": [
+          { "range": "0.0-0.2", "meaning": "Below default pass threshold" },
+          { "range": "0.2-1.0", "meaning": "Meets default pass threshold (0.2 or above)" }
+        ]
+      }
+    }
+  ],
+  "total": 2
+}
+```
+
+### Benchmark metadata in results
+
+| Field | Description |
+| ----- | ----------- |
+| `evaluation_targets` | The effective target list: the benchmark's `metadata.evaluation_targets`, falling back to the deprecated top-level `evaluation_targets` alias. Values are `model`, `agent`, `ai_app`, or `rag_system`. |
+| `modalities` | Data modalities the benchmark uses, e.g. `text`, `vision`, or `multimodal`. Declared on the benchmark, not inside `metadata`. |
+| `agent` | Benchmark-level agent guidance: `result_interpretation` (string) and `score_ranges` (array of `{range, meaning}` objects). |
+| `total` | Number of benchmarks that matched the filters, counted before `limit` is applied. |
+
+### Notes
+
+- `total` counts every match; the `benchmarks` array holds at most `limit` entries.
+- `evaluation_targets`, `modalities`, and `agent` are omitted when the benchmark declares nothing for them, so the response stays additive for existing clients. A missing field means "not declared", not "not applicable".
+- Prefer this tool over `discover_providers` when you need benchmark IDs — `discover_providers` returns provider-level metadata only.
+- See [Benchmark Metadata](/providers/benchmark-metadata/) for how benchmarks declare these values.
+
+---
+
+## Tool: get_benchmark
+
+Look up a single benchmark by ID. Returns the same benchmark object that `search_benchmarks` returns, including the `provider_id` required to run it, `pass_criteria`, and the declared `evaluation_targets`, `modalities`, and benchmark-level `agent` guidance.
+
+### Parameters
+
+| Parameter      | Type   | Required | Description                                                                                          |
+| -------------- | ------ | -------- | ---------------------------------------------------------------------------------------------------- |
+| `benchmark_id` | string | Yes      | ID of the benchmark to look up (e.g. `ifeval`, `toxigen`, `mmlu`)                                    |
+| `provider_id`  | string | No       | Owning provider ID, used to disambiguate when the same benchmark ID is offered by multiple providers |
+
+### Example request
+
+```json
+{
+  "benchmark_id": "ifeval",
+  "provider_id": "lm_evaluation_harness"
+}
+```
+
+### Example response
+
+```json
+{
+  "id": "ifeval",
+  "provider_id": "lm_evaluation_harness",
+  "name": "Instruction Following Evaluation (IFEval)",
+  "description": "541 prompts with 25 verifiable instruction types covering length, keyword, format, JSON structure, and language constraints — evaluates strict adherence to explicit formatting requirements. Scored at both prompt level and instruction level. Metric: inst_level_strict_acc. Use 0-shot with chat template.",
+  "category": "instruction_following",
+  "metrics": ["prompt_level_strict_acc", "inst_level_strict_acc", "prompt_level_loose_acc", "inst_level_loose_acc"],
+  "pass_criteria": { "threshold": 0.6 },
+  "evaluation_targets": ["model"],
+  "modalities": ["text"],
+  "agent": {
+    "result_interpretation": "Instruction-following accuracy; higher is better.",
+    "score_ranges": [
+      { "range": "0.0-0.6", "meaning": "Below default pass threshold" },
+      { "range": "0.6-1.0", "meaning": "Meets default pass threshold (0.6 or above)" }
+    ]
+  }
+}
+```
+
+### Notes
+
+- If the ID is offered by multiple providers and `provider_id` is omitted, the tool returns an ambiguity error listing the providers.
+- `evaluation_targets`, `modalities`, and `agent` follow the same rules as in [`search_benchmarks`](#tool-search_benchmarks): each is omitted when the benchmark declares nothing for it.
+- Use `search_benchmarks` when you do not know the benchmark ID yet, or when you need the provider ID for a benchmark you only know by name.
+
 ---
 
 ## Tool: design_collection
@@ -112,28 +271,29 @@ Design a collection for an enterprise deployment evaluation:
     {
       "id": "ifeval",
       "provider_id": "lm_evaluation_harness",
-      "name": "IFEval",
-      "description": "Evaluates instruction following in large language models",
-      "tags": ["instruction_following"],
-      "metrics": ["prompt_strict_acc"]
+      "name": "Instruction Following Evaluation (IFEval)",
+      "description": "541 prompts with 25 verifiable instruction types covering length, keyword, format, JSON structure, and language constraints — evaluates strict adherence to explicit formatting requirements. Scored at both prompt level and instruction level. Metric: inst_level_strict_acc. Use 0-shot with chat template.",
+      "tags": ["instruction_following", "chat", "lm_eval"],
+      "metrics": ["prompt_level_strict_acc", "inst_level_strict_acc", "prompt_level_loose_acc", "inst_level_loose_acc"]
     }
   ],
   "collection_examples": [
     {
       "id": "leaderboard-v2",
-      "name": "Leaderboard v2",
-      "domains": ["reasoning", "knowledge"],
-      "description": "A curated set of benchmarks for general model leaderboards.",
-      "tags": ["curated"],
+      "name": "Open LLM Leaderboard v2",
+      "domains": ["knowledge_and_reasoning", "instruction_and_output_reliability"],
+      "description": "Comprehensive evaluation suite for general-purpose language models.",
+      "tags": ["leaderboard"],
       "pass_criteria": {
-        "threshold": 0.72
+        "threshold": 38.0
       },
       "benchmarks": [
-        {
-          "id": "mmlu",
-          "provider_id": "lm_evaluation_harness",
-          "weight": 1
-        }
+        { "id": "leaderboard_ifeval", "provider_id": "lm_evaluation_harness", "weight": 1 },
+        { "id": "leaderboard_bbh", "provider_id": "lm_evaluation_harness", "weight": 1 },
+        { "id": "leaderboard_gpqa", "provider_id": "lm_evaluation_harness", "weight": 1 },
+        { "id": "leaderboard_mmlu_pro", "provider_id": "lm_evaluation_harness", "weight": 1 },
+        { "id": "leaderboard_musr", "provider_id": "lm_evaluation_harness", "weight": 1 },
+        { "id": "leaderboard_math_hard", "provider_id": "lm_evaluation_harness", "weight": 1 }
       ]
     }
   ]
