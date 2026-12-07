@@ -121,30 +121,51 @@ Find instruction-following benchmarks:
 
 ### Example response
 
+A single query can match benchmarks from more than one collection. Here both `ifeval` (from `instruction-following-v1`) and `leaderboard_ifeval` (from `leaderboard-v2`) carry the `instruction_following` label, so the search returns both.
+
 ```json
 {
   "benchmarks": [
     {
       "id": "ifeval",
       "provider_id": "lm_evaluation_harness",
-      "name": "IFEval",
-      "description": "Evaluates instruction following in large language models",
+      "name": "Instruction Following Evaluation (IFEval)",
+      "description": "541 prompts with 25 verifiable instruction types covering length, keyword, format, JSON structure, and language constraints — evaluates strict adherence to explicit formatting requirements. Scored at both prompt level and instruction level. Metric: inst_level_strict_acc. Use 0-shot with chat template.",
       "category": "instruction_following",
-      "metrics": ["prompt_strict_acc"],
-      "tags": ["instruction_following"],
-      "primary_score": { "metric": "prompt_strict_acc" },
+      "metrics": ["prompt_level_strict_acc", "inst_level_strict_acc", "prompt_level_loose_acc", "inst_level_loose_acc"],
+      "tags": ["instruction_following", "chat", "lm_eval"],
+      "primary_score": { "metric": "inst_level_strict_acc" },
       "evaluation_targets": ["model"],
       "modalities": ["text"],
       "agent": {
-        "result_interpretation": "Higher is better. Measures how well the model follows verifiably checkable instructions.",
+        "result_interpretation": "Instruction-following accuracy; higher is better.",
         "score_ranges": [
-          { "range": "0.0-0.5", "meaning": "Weak instruction following" },
-          { "range": "0.5-1.0", "meaning": "Strong instruction following" }
+          { "range": "0.0-0.6", "meaning": "Below default pass threshold" },
+          { "range": "0.6-1.0", "meaning": "Meets default pass threshold (0.6 or above)" }
+        ]
+      }
+    },
+    {
+      "id": "leaderboard_ifeval",
+      "provider_id": "lm_evaluation_harness",
+      "name": "Precise instruction adherence",
+      "description": "Tests how exactly the model follows formatting, length, keyword, and structural constraints. Scores above 65 indicate consistent adherence; below 55 suggests SFT or template issues.",
+      "category": "instruction_following",
+      "metrics": ["prompt_level_strict_acc", "inst_level_strict_acc", "prompt_level_loose_acc", "inst_level_loose_acc"],
+      "tags": ["instruction_following", "lm_eval"],
+      "primary_score": { "metric": "inst_level_strict_acc" },
+      "evaluation_targets": ["model"],
+      "modalities": ["text"],
+      "agent": {
+        "result_interpretation": "Instruction-following accuracy; higher is better.",
+        "score_ranges": [
+          { "range": "0.0-0.2", "meaning": "Below default pass threshold" },
+          { "range": "0.2-1.0", "meaning": "Meets default pass threshold (0.2 or above)" }
         ]
       }
     }
   ],
-  "total": 1
+  "total": 2
 }
 ```
 
@@ -192,18 +213,18 @@ Look up a single benchmark by ID. Returns the same benchmark object that `search
 {
   "id": "ifeval",
   "provider_id": "lm_evaluation_harness",
-  "name": "IFEval",
-  "description": "Evaluates instruction following in large language models",
+  "name": "Instruction Following Evaluation (IFEval)",
+  "description": "541 prompts with 25 verifiable instruction types covering length, keyword, format, JSON structure, and language constraints — evaluates strict adherence to explicit formatting requirements. Scored at both prompt level and instruction level. Metric: inst_level_strict_acc. Use 0-shot with chat template.",
   "category": "instruction_following",
-  "metrics": ["prompt_strict_acc"],
-  "pass_criteria": { "threshold": 0.7 },
+  "metrics": ["prompt_level_strict_acc", "inst_level_strict_acc", "prompt_level_loose_acc", "inst_level_loose_acc"],
+  "pass_criteria": { "threshold": 0.6 },
   "evaluation_targets": ["model"],
   "modalities": ["text"],
   "agent": {
-    "result_interpretation": "Higher is better. Measures how well the model follows verifiably checkable instructions.",
+    "result_interpretation": "Instruction-following accuracy; higher is better.",
     "score_ranges": [
-      { "range": "0.0-0.5", "meaning": "Weak instruction following" },
-      { "range": "0.5-1.0", "meaning": "Strong instruction following" }
+      { "range": "0.0-0.6", "meaning": "Below default pass threshold" },
+      { "range": "0.6-1.0", "meaning": "Meets default pass threshold (0.6 or above)" }
     ]
   }
 }
@@ -250,28 +271,29 @@ Design a collection for an enterprise deployment evaluation:
     {
       "id": "ifeval",
       "provider_id": "lm_evaluation_harness",
-      "name": "IFEval",
-      "description": "Evaluates instruction following in large language models",
-      "tags": ["instruction_following"],
-      "metrics": ["prompt_strict_acc"]
+      "name": "Instruction Following Evaluation (IFEval)",
+      "description": "541 prompts with 25 verifiable instruction types covering length, keyword, format, JSON structure, and language constraints — evaluates strict adherence to explicit formatting requirements. Scored at both prompt level and instruction level. Metric: inst_level_strict_acc. Use 0-shot with chat template.",
+      "tags": ["instruction_following", "chat", "lm_eval"],
+      "metrics": ["prompt_level_strict_acc", "inst_level_strict_acc", "prompt_level_loose_acc", "inst_level_loose_acc"]
     }
   ],
   "collection_examples": [
     {
       "id": "leaderboard-v2",
-      "name": "Leaderboard v2",
-      "domains": ["reasoning", "knowledge"],
-      "description": "A curated set of benchmarks for general model leaderboards.",
-      "tags": ["curated"],
+      "name": "Open LLM Leaderboard v2",
+      "domains": ["knowledge_and_reasoning", "instruction_and_output_reliability"],
+      "description": "Comprehensive evaluation suite for general-purpose language models.",
+      "tags": ["leaderboard"],
       "pass_criteria": {
-        "threshold": 0.72
+        "threshold": 38.0
       },
       "benchmarks": [
-        {
-          "id": "mmlu",
-          "provider_id": "lm_evaluation_harness",
-          "weight": 1
-        }
+        { "id": "leaderboard_ifeval", "provider_id": "lm_evaluation_harness", "weight": 1 },
+        { "id": "leaderboard_bbh", "provider_id": "lm_evaluation_harness", "weight": 1 },
+        { "id": "leaderboard_gpqa", "provider_id": "lm_evaluation_harness", "weight": 1 },
+        { "id": "leaderboard_mmlu_pro", "provider_id": "lm_evaluation_harness", "weight": 1 },
+        { "id": "leaderboard_musr", "provider_id": "lm_evaluation_harness", "weight": 1 },
+        { "id": "leaderboard_math_hard", "provider_id": "lm_evaluation_harness", "weight": 1 }
       ]
     }
   ]
